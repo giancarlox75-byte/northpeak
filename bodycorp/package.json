@@ -1,0 +1,12 @@
+{
+  "name": "bodycorp",
+  "version": "1.0.0",
+  "description": "AI body & health tracker — tell it what you ate, took and did; it tracks everything and visualizes your body as a living data corpus.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": { "node": ">=18" }
+}

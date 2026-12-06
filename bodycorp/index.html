@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="bodycorp — tell it what you ate, took and did. AI tracks your food, supplements, walking, sleep and mind, and turns it into a living picture of your body.">
+<title>bodycorp</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%23b9f27f'/%3E%3Crect x='11' y='15' width='10' height='12' rx='3' fill='%23b9f27f' opacity='.6'/%3E%3C/svg%3E">
+</head>
+<body>
+<canvas id="viz" aria-label="Particle visualization of your health records"></canvas>
+
+<!-- Sidebar -->
+<aside id="side">
+  <div class="brand"><b>body</b>corp<sup>AI</sup></div>
+  <button class="search" data-open-pal>
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    Log or ask <kbd>⌘K</kbd>
+  </button>
+  <div class="search-bar" id="aibar"><i></i></div>
+  <nav class="main" id="nav">
+    <button data-view="body" class="on">Body</button>
+    <button data-view="today">Today <span id="navToday"></span></button>
+    <button data-view="fuel">Fuel</button>
+    <button data-view="stack">Stack</button>
+    <button data-view="move">Move</button>
+    <button data-view="mind">Mind &amp; sleep</button>
+    <button data-view="journal">Journal</button>
+  </nav>
+  <div class="side-actions">
+    <button data-open-pal>+ &nbsp;Log</button>
+    <button data-view="goals">More &#8964;</button>
+  </div>
+  <canvas id="net"></canvas>
+  <div class="meters" id="meters"></div>
+  <div class="ai-status" id="aistatus"><span class="ring"></span><span id="aitext">AI · on-device</span></div>
+</aside>
+
+<!-- Mobile top bar -->
+<div id="topbar">
+  <div class="brand"><b>body</b>corp</div>
+  <div class="tb">
+    <button data-open-pal aria-label="Ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    <button data-view="goals" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+  </div>
+</div>
+<div id="mnav">
+  <button data-view="body" class="on">Body</button>
+  <button data-view="today">Today</button>
+  <button data-view="fuel">Fuel</button>
+  <button data-view="stack">Stack</button>
+  <button data-view="move">Move</button>
+  <button data-view="mind">Mind</button>
+  <button data-view="journal">Journal</button>
+</div>
+
+<!-- bodysight panel -->
+<section id="sight">
+  <div class="sec head">
+    <div class="t"><b>body</b>sight</div>
+    <div class="ic">
+      <button id="sightMin" title="Collapse">&#8963;</button>
+      <button id="sightClose" title="Close">&#10005;</button>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="lbl">Arrangement</div>
+    <div class="slider"><span>Anatomy</span><input type="range" id="blend" min="0" max="100" value="100"><span><b>body</b>sight</span></div>
+  </div>
+  <div class="sec">
+    <div class="lbl">Form</div>
+    <div class="seg c3" id="forms">
+      <button data-form="body">Body</button><button data-form="grid">Grid</button><button data-form="wave">Wave</button>
+      <button data-form="wheel">Wheel</button><button data-form="spheres">Spheres</button><button data-form="clock">Clock</button>
+    </div>
+    <div class="q" id="q"></div>
+    <div class="a" id="a"></div>
+    <div class="toggles">
+      <span class="tg on" id="tgCounts"><span>Counts</span><span class="sw"></span></span>
+      <span class="tg on" id="tgLinks"><span>Links</span><span class="sw"></span></span>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="lbl">Lens <span id="lensVal"></span></div>
+    <div class="seg" id="lens">
+      <button data-lens="kcal">Calories</button><button data-lens="p">Protein</button><button data-lens="steps">Steps</button><button data-lens="sleep">Sleep</button>
+      <button data-lens="water">Water</button><button data-lens="mood">Mood</button><button data-lens="trainMin">Train</button><button data-lens="stack">Stack</button>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="lbl">Range</div>
+    <div class="seg c3" id="range"><button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="90">90 days</button></div>
+  </div>
+  <div class="sec">
+    <div class="lbl">Focus <span style="cursor:pointer" id="focusAll">All</span></div>
+    <div class="chips" id="focus"></div>
+  </div>
+</section>
+
+<section id="systems"></section>
+
+<div id="hud">
+  <div class="clock" id="clock"></div>
+  <div class="stats" id="hudStats"></div>
+  <div class="demo-tag" id="demoTag">Demo corpus · 120 days &nbsp;<button id="startFresh">Start fresh</button></div>
+</div>
+
+<button id="hint" data-open-pal><span class="typed" id="typed"></span><span class="go">Log ⌘K</span></button>
+<div id="mini" title="Records per day"></div>
+<div id="tip"></div>
+
+<button id="sightBtn"><span><b>body</b>sight</span></button>
+<button id="fab" data-open-pal><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Log anything</button>
+
+<!-- Drawer -->
+<aside id="drawer">
+  <header><div><h2 id="dTitle"></h2><div class="sub" id="dSub"></div></div><button id="dClose" aria-label="Close">&#10005;</button></header>
+  <div class="body" id="dBody"></div>
+</aside>
+
+<!-- Command palette -->
+<div id="pal">
+  <div class="pbox" role="dialog" aria-label="Log or ask bodycorp">
+    <div class="pin">
+      <div class="orb"><canvas id="orb" width="44" height="44"></canvas></div>
+      <input id="pinput" autocomplete="off" spellcheck="false" placeholder="What did you eat, take, or do?">
+      <span class="mode" id="pmode">READY</span>
+      <button class="picon" id="pmic" title="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="picon" id="pcam" title="Snap a meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <input type="file" id="pfile" accept="image/*" capture="environment" hidden>
+    </div>
+    <div class="pbody" id="pbody"></div>
+    <div class="pfoot"><span><kbd>↵</kbd>log / ask</span><span><kbd>↑↓</kbd>pick</span><span><kbd>esc</kbd>close</span><span class="eng"><i></i><span id="peng">on-device AI</span></span></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="js/engine.js"></script>
+<script src="js/viz.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
