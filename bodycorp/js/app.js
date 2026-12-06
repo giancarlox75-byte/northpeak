@@ -15,7 +15,7 @@
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
     if (saved && Array.isArray(saved.records)) return saved;
-    return { records: BC.seed(120), goals: { ...BC.DEFAULT_GOALS }, stack: BC.DEFAULT_STACK.map((s) => ({ ...s })), demo: true, ui: { form: 'body', blend: 100, days: 30, lens: 'steps', counts: true, links: true, focus: [] } };
+    return { profile: null, records: BC.seed(120), goals: { ...BC.DEFAULT_GOALS }, stack: BC.DEFAULT_STACK.map((s) => ({ ...s })), demo: true, ui: { form: 'body', blend: 100, days: 30, lens: 'steps', counts: true, links: true, focus: [] } };
   }
   let saveT;
   function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } }, 250); }
@@ -116,7 +116,7 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
   function contextFor(s) {
     const d = s.past.slice(-14).map((x) => ({ date: BC.dshort(x.t), kcal: Math.round(x.kcal), protein: Math.round(x.p), carbs: Math.round(x.c), fat: Math.round(x.f), steps: x.steps, km: +x.km.toFixed(1), trainMin: x.trainMin, sleepH: x.sleep && +x.sleep.toFixed(1), waterMl: x.water, mood: x.mood, meditateMin: x.meditate, supplements: [...x.stackSet] }));
     const t = s.today;
-    return JSON.stringify({ goals: S.goals, stack: S.stack, today: { kcal: Math.round(t.kcal), protein: Math.round(t.p), steps: t.steps, sleepH: t.sleep, waterMl: t.water, supplementsTaken: [...t.stackSet], meals: S.records.filter((r) => r.kind === 'fuel' && r.t >= BC.startOfDay(Date.now())).map((r) => `${BC.hm(r.t)} ${r.label} ${r.kcal}kcal ${r.p}gP`) }, last14days: d, averages7d: s.avg7, averages30d: s.avg30, correlations30d: s.corr, weight: { latest: s.weightNow, thirtyWeighInsAgo: s.weightThen }, lateProteinShare: s.lateProteinShare, topFoods: s.topFoods });
+    return JSON.stringify({ profile: S.profile ? { name: S.profile.name, track: S.plan && S.plan.cls, goal: S.profile.path, sex: S.profile.sex, age: S.profile.age, heightCm: S.profile.cm, weightKg: S.profile.kg, goalKg: S.profile.goalKg, activity: S.profile.activity, experience: S.profile.exp, trainingDays: S.profile.days, priorities: S.profile.focus, diet: S.profile.diet, meals: S.profile.meals, stress: S.profile.stress, split: S.plan && S.plan.split } : null, goals: S.goals, stack: S.stack, today: { kcal: Math.round(t.kcal), protein: Math.round(t.p), steps: t.steps, sleepH: t.sleep, waterMl: t.water, supplementsTaken: [...t.stackSet], meals: S.records.filter((r) => r.kind === 'fuel' && r.t >= BC.startOfDay(Date.now())).map((r) => `${BC.hm(r.t)} ${r.label} ${r.kcal}kcal ${r.p}gP`) }, last14days: d, averages7d: s.avg7, averages30d: s.avg30, correlations30d: s.corr, weight: { latest: s.weightNow, thirtyWeighInsAgo: s.weightThen }, lateProteinShare: s.lateProteinShare, topFoods: s.topFoods });
   }
 
   async function aiAsk(q, onText) {
@@ -124,7 +124,7 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
     const local = BC.answer(q, s);
     if (AI.mode === 'local') return { lines: local, engine: 'on-device' };
     busy(true); AI.calls++;
-    const prompt = `You are bodycorp, a sharp, warm performance coach inside a health-tracking app. Answer using ONLY the user's data below. Be specific with numbers, then give 1-3 concrete actions. Max 120 words. Plain text, short paragraphs, no markdown headers, no asterisks. Not medical advice; flag anything that needs a doctor.\n\nDATA: ${contextFor(s)}\n\nQUESTION: ${q}`;
+    const prompt = `You are bodycorp, a sharp, warm performance coach inside a health-tracking app. Tailor everything to the user's profile and track (PHYSIQUE = aesthetics/muscle/leanness; DAILY = everyday energy, sleep, weight, habits). Answer using ONLY the user's data below. Be specific with numbers, then give 1-3 concrete actions. Max 120 words. Plain text, short paragraphs, no markdown headers, no asterisks. Not medical advice; flag anything that needs a doctor.\n\nDATA: ${contextFor(s)}\n\nQUESTION: ${q}`;
     try {
       let text;
       if (AI.mode === 'claude') {
@@ -152,6 +152,7 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
   const viz = new BC.Viz($('#viz'));
   function vizArea() {
     const W = window.innerWidth, H = window.innerHeight;
+    if (document.body.classList.contains('onboarding')) return isMobile() ? { x: 0, y: 40, w: W, h: H - 80 } : { x: Math.min(640, W * 0.45), y: 50, w: W - Math.min(640, W * 0.45) - 20, h: H - 90 };
     if (isMobile()) return { x: 4, y: 150, w: W - 8, h: H - 150 - 84 };
     const left = $('#sight').classList.contains('hidden') ? 232 : 512;
     const right = $('#drawer').classList.contains('on') ? 440 : 26;
@@ -236,10 +237,17 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
 
   function renderHUD() {
     const s = summary(), t = s.today, g = S.goals;
-    const st = [
-      [BC.fmt(t.kcal), 'kcal', t.kcal / g.kcal], [BC.fmt(t.p) + 'g', 'protein', t.p / g.p], [BC.fmt(t.steps), 'steps', t.steps / g.steps],
-      [t.sleep ? BC.hours(t.sleep) : '—', 'sleep', (t.sleep || 0) / g.sleep], [(t.water / 1000).toFixed(1) + 'L', 'water', t.water / g.water],
+    const physique = !S.plan || S.plan.track === 'physique';
+    const sc = BC.scores(s, g);
+    const st = physique ? [
+      [BC.fmt(t.kcal), 'kcal', t.kcal / g.kcal], [BC.fmt(t.p) + 'g', 'protein', t.p / g.p], [`${s.trainDays7}/${g.train}`, 'sessions', s.trainDays7 / g.train],
+      [BC.fmt(t.steps), 'steps', t.steps / g.steps], [String(sc.body), 'body score', sc.body / 100],
+    ] : [
+      [BC.fmt(t.steps), 'steps', t.steps / g.steps], [t.sleep ? BC.hours(t.sleep) : '—', 'sleep', (t.sleep || 0) / g.sleep], [(t.water / 1000).toFixed(1) + 'L', 'water', t.water / g.water],
+      [BC.fmt(t.kcal), 'kcal', t.kcal / g.kcal], [String(sc.body), 'body score', sc.body / 100],
     ];
+    const pr = S.profile;
+    $('#subject').innerHTML = pr ? `ID ${esc((pr.name || 'subject').toUpperCase().slice(0, 14))} · <b>${esc(S.plan ? S.plan.cls : '')}</b>` : '';
     $('#hudStats').innerHTML = st.map(([v, l, p]) => `<div class="st"><b>${v}</b><small>${l}</small><div class="pg"><i style="width:${clamp(p, 0, 1) * 100}%"></i></div></div>`).join('');
     $('#demoTag').style.display = S.demo ? '' : 'none';
     $('#navToday').textContent = t.n || '';
@@ -473,7 +481,7 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
 
   /* ───────────── drawer views ───────────── */
   let view = 'body';
-  const VIEWS = { today: ['<b>to</b>day', () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })], fuel: ['<b>fuel</b>', () => 'Meals · macros · calories'], stack: ['<b>stack</b>', () => 'Supplements & adherence'], move: ['<b>move</b>', () => 'Walking · steps · training'], mind: ['<b>mind</b> & sleep', () => 'Mood · sleep · what drives them'], journal: ['<b>journal</b>', () => 'Every record, newest first'], goals: ['<b>more</b>', () => 'Goals · data · about'] };
+  const VIEWS = { protocol: ['<b>proto</b>col', () => (S.plan ? `${S.plan.cls} · day ${Math.max(1, Math.ceil((Date.now() - (S.profile.created || Date.now())) / BC.DAY))}` : 'Your daily optimization')], link: ['<b>body</b> link', () => 'Readout · sensors · roadmap'], today: ['<b>to</b>day', () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })], fuel: ['<b>fuel</b>', () => 'Meals · macros · calories'], stack: ['<b>stack</b>', () => 'Supplements & adherence'], move: ['<b>move</b>', () => 'Walking · steps · training'], mind: ['<b>mind</b> & sleep', () => 'Mood · sleep · what drives them'], journal: ['<b>journal</b>', () => 'Every record, newest first'], goals: ['<b>more</b>', () => 'Goals · data · about'] };
   function setView(v, push = true) {
     if (!VIEWS[v]) v = 'body';
     view = v;
@@ -530,7 +538,30 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
   }
   const todayRecs = () => { const t0 = BC.startOfDay(Date.now()); return S.records.filter((r) => r.t >= t0); };
 
+  const SYSI = (k) => (BC.SYS[k] ? BC.SYS[k].color : '#fff');
   const DRAW = {
+    protocol() {
+      const s = summary(), P = BC.protocol(S, s), g = S.goals, pl = S.plan;
+      const sc = BC.scores(s, g);
+      const actions = { fuel: ['Log meal', 'pal'], move: ['Log walk', 'walked 20 min'], train: ['Log it', 'pal'], water: ['+ glass', 'one glass of water'], stack: ['Taken', 'stack'], sleep: ['', ''], mind: ['Log', 'meditated 10 min'] };
+      return `<div class="blk"><div class="pcard"><div class="cls">${esc(pl ? pl.cls : 'CALIBRATE TO UNLOCK')} · BODY ${sc.body}</div><div class="sess">${P.trainedToday ? `${esc(P.session)} — done ✓` : esc(P.session === 'Recovery' ? 'Recovery day' : P.session)}</div><div class="sub">${P.session === 'Recovery' ? 'Walk, mobility, sleep. Growth happens today.' : pl && pl.track === 'physique' && pl.focusTxt.length ? `Priority: ${esc(pl.focusTxt.join(', '))}` : 'Today’s session'}</div>
+        <div class="week">${P.week.map((w) => `<div class="${w.today ? 'today' : ''} ${w.s === 'Rest' ? 'rest' : ''}"><b>${w.d}</b>${esc(w.s)}</div>`).join('')}</div></div></div>
+      <div class="blk"><h3>Directives · ranked <button data-ask="Build my optimized plan for the rest of today: meals with exact foods and grams to hit my targets, training, and recovery.">Generate with AI →</button></h3>
+        ${P.directives.map((d, i) => { const a = actions[d.sys] || ['', '']; const btn = d.sys === 'stack' ? `<button class="go" data-takename="${esc(d.text.replace('Take ', ''))}">TAKEN</button>` : a[0] ? `<button class="go" data-quick="${esc(a[1])}">${esc(a[0].toUpperCase())}</button>` : '<span></span>'; return `<div class="dir ${d.pri === 1 ? 'p1' : ''}"><span class="n">${String(i + 1).padStart(2, '0')}</span><i style="background:${SYSI(d.sys === 'water' ? 'water' : d.sys)}"></i><span><b>${esc(d.text)}</b><small>${esc(d.sub || '')}</small></span>${btn}</div>`; }).join('')}</div>
+      <div class="blk"><h3>Targets · calibrated <button data-view="goals">Edit</button></h3><div class="kpis">${kpi('Calories', BC.fmt(g.kcal), `${BC.fmt(P.remK)} left`)}${kpi('Protein', g.p + 'g', `${BC.fmt(P.remP)} g left`)}${kpi('Steps', BC.fmt(g.steps), `${BC.fmt(P.remSteps)} left`)}</div>
+        ${pl ? `<div class="brief" style="margin-top:12px"><div class="kv"><span>Macros</span><span>P ${g.p} · C ${g.c || '—'} · F ${g.f || '—'} g</span></div><div class="kv"><span>Metabolism</span><span>BMR ${BC.fmt(pl.bmr)} · TDEE ${BC.fmt(pl.tdee)}</span></div><div class="kv"><span>Split</span><span>${esc(pl.split.join(' / '))}</span></div>${pl.weeks ? `<div class="kv"><span>Projection</span><span>${g.weight} kg in ~${pl.weeks} wks</span></div>` : ''}</div>` : ''}</div>`;
+    },
+    link() {
+      const s = summary(), sc = BC.scores(s, S.goals);
+      const tk = (v) => `<div class="tk">${Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(v / 5) ? 'on' : ''}"></i>`).join('')}</div>`;
+      const devs = (S.profile && S.profile.devices || []).filter((d) => !/^Nothing/.test(d));
+      const all = ['Apple Watch', 'Oura Ring', 'Whoop', 'Garmin', 'Fitbit', 'Smart scale', 'CGM'];
+      return `<div class="blk"><h3>Readout <span>estimated from your logs</span></h3><div class="gauges"><div class="gauge big"><small>BODY SCORE</small><b>${sc.body}</b>${tk(sc.body)}</div>
+        ${[['RECOVERY', sc.recovery], ['FUEL', sc.fuel], ['OUTPUT', sc.output], ['CONSISTENCY', sc.consistency]].map(([n, v]) => `<div class="gauge"><small>${n}</small><b>${v}</b>${tk(v)}</div>`).join('')}</div>
+        <div class="brief"><p style="font-size:12px;color:var(--muted)">Recovery = sleep vs target + mood · Fuel = protein &amp; calorie adherence · Output = steps &amp; sessions · Consistency = days logged &amp; stack adherence. Sensors will replace estimates with measurements.</p></div></div>
+      <div class="blk"><h3>Sensors</h3>${all.map((d) => `<div class="sensor ${devs.includes(d) ? '' : 'off'}"><span>${esc(d)}</span><span>${devs.includes(d) ? 'QUEUED · V2' : 'NOT LINKED'}</span></div>`).join('')}<p style="font-size:11px;color:var(--muted);margin-top:10px">Auto-sync isn’t live yet. Devices you selected are queued for the first release.</p></div>
+      <div class="blk"><h3>Roadmap · auto-read</h3><div class="road"><b class="now">NOW</b><span>You tell it, AI tracks it. Text, voice and meal photos become structured logs, scores and a daily protocol.</span><b>V2</b><span>Wearable sync: steps, heart rate, HRV, sleep stages and weight flow in automatically.</span><b>V3</b><span>Auto-read: AI infers recovery and readiness and adjusts calories, training and sleep targets daily.</span><b>V4</b><span>Closed loop: bodycorp optimizes your plan continuously from your body’s own signals.</span></div></div>`;
+    },
     today() {
       const s = summary(), t = s.today, g = S.goals;
       const recs = todayRecs().slice().reverse();
@@ -586,6 +617,7 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
       const F = [['kcal', 'Calories (kcal)'], ['p', 'Protein (g)'], ['steps', 'Steps'], ['water', 'Water (ml)'], ['sleep', 'Sleep (h)'], ['train', 'Training sessions / wk'], ['weight', 'Target weight (kg)']];
       return `<div class="blk"><h3>Daily goals</h3><form class="goals" id="goalsForm">${F.map(([k, l]) => `<label for="g_${k}">${l}</label><input class="in" id="g_${k}" name="${k}" type="number" step="any" value="${esc(g[k])}">`).join('')}</form></div>
       <div class="blk"><h3>AI engine</h3><div class="brief"><div class="kv"><span>Mode</span><span>${AI.mode === 'claude' ? 'Claude (connected)' : AI.mode === 'server' ? 'Claude via your server' : 'On-device parser'}</span></div><div class="kv"><span>AI calls this session</span><span>${AI.calls}</span></div><p style="font-size:12px;color:var(--muted)">On-device AI understands ~90 foods, ~20 supplements, walks, runs, gym sessions, sleep, water, mood and weight. With Claude it understands anything — including meal photos.</p></div></div>
+      <div class="blk"><h3>Profile</h3><div class="brief">${S.profile ? `<div class="kv"><span>Track</span><span>${esc(S.plan ? S.plan.cls : '')}</span></div>` : ''}</div><button class="btn pri" id="recal" style="margin-top:10px">Recalibrate (retake setup)</button></div>
       <div class="blk"><h3>Your data</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="copyData">Copy data (JSON)</button><button class="btn" id="resetDemo">Load demo corpus</button><button class="btn danger" id="wipe">Start fresh</button></div><p style="font-size:11px;color:var(--muted);margin-top:10px">Stored only in this browser.</p></div>
       <div class="blk"><h3>About</h3><div class="brief" style="font-size:12px;color:var(--muted)"><p><b style="color:#fff">bodycorp</b> turns everything you eat, take and do into one living corpus. Not medical advice — talk to a doctor about supplements and big changes.</p></div></div>`;
     },
@@ -593,7 +625,7 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
   function stackRows(check, del) {
     const taken = summary().today.stackSet;
     if (!S.stack.length) return '<div style="color:var(--muted)">No supplements yet.</div>';
-    return S.stack.map((st, i) => `<div class="stack-row"><button class="check ${taken.has(st.name) ? 'on' : ''}" data-take="${i}" aria-label="Toggle ${esc(st.name)}"></button><span>${esc(st.name)} <span class="d">${esc(st.dose)}</span></span><span class="tm">${esc(st.time)}</span><span class="d">${Math.round((summary().past.slice(-30).filter((x) => x.stackSet.has(st.name)).length / 29) * 100)}%</span>${del ? `<button class="x" data-unstack="${i}">×</button>` : '<span></span>'}</div>`).join('');
+    return S.stack.map((st, i) => `<div class="stack-row"><button class="check ${taken.has(st.name) ? 'on' : ''}" data-take="${i}" aria-label="Toggle ${esc(st.name)}"></button><span>${esc(st.name)} <span class="d">${esc(st.dose)}</span>${st.suggested ? '<span class="sug-tag">SUGGESTED</span>' : ''}${del && st.why ? `<br><span class="d" style="font-size:10.5px">${esc(st.why)}</span>` : ''}</span><span class="tm">${esc(st.time)}</span><span class="d">${Math.round((summary().past.slice(-30).filter((x) => x.stackSet.has(st.name)).length / 29) * 100)}%</span>${del ? `<button class="x" data-unstack="${i}">×</button>` : '<span></span>'}</div>`).join('');
   }
 
   $('#dBody').addEventListener('click', (e) => {
@@ -606,6 +638,11 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
       if (ex) removeRecord(ex.id); else commit([{ id: BC.uid(), src: 'tap', kind: 'stack', label: st.name, amount: st.dose, t: Date.now() }]);
       return;
     }
+    const tn = t.closest('[data-takename]');
+    if (tn) { const st = S.stack.find((x) => x.name === tn.dataset.takename); if (st) commit([{ id: BC.uid(), src: 'tap', kind: 'stack', label: st.name, amount: st.dose, t: Date.now() }]); return; }
+    const qk = t.closest('[data-quick]');
+    if (qk) { if (qk.dataset.quick === 'pal') openPal(); else { const r = BC.parse(qk.dataset.quick).records; if (r.length) commit(r); } return; }
+    if (t.id === 'recal') { startOnboarding(true); return; }
     const un = t.closest('[data-unstack]'); if (un) { S.stack.splice(+un.dataset.unstack, 1); SUM = null; save(); refreshUI(); return; }
     const ask = t.closest('[data-ask]'); if (ask) { openPal(ask.dataset.ask); submit(); return; }
     if (t.closest('[data-open-pal-btn]')) { openPal(); return; }
@@ -646,17 +683,52 @@ Use the stated time/meal (breakfast 08:00, lunch 12:45, dinner 19:15) else now. 
     if (view !== 'body') renderDrawer();
   }
 
+  /* ───────────── onboarding ───────────── */
+  function startOnboarding(recal) {
+    setView('body', false);
+    closePal();
+    const keep = S.records;
+    if (!S.records.length) { S.records = BC.seed(120); }
+    S.ui.form = 'body'; S.ui.blend = 100;
+    document.body.classList.add('onboarding');
+    rebuildViz(); viz.targets = [];
+    BC.Onboard(viz, (a, plan, demo) => {
+      a.created = recal && S.profile && S.profile.created ? S.profile.created : Date.now();
+      S.profile = a;
+      S.plan = { track: plan.track, cls: plan.cls, split: plan.split, bmr: plan.bmr, tdee: plan.tdee, weeks: plan.weeks, focusTxt: plan.focusTxt };
+      S.goals = { ...plan.goals };
+      S.stack = plan.stack;
+      if (demo) { S.records = BC.seed(120); S.demo = true; }
+      else if (recal) { S.records = keep; }
+      else { S.records = []; S.demo = false; }
+      SUM = null; save();
+      setTimeout(() => {
+        applyProfile(); rebuildViz(); refreshUI();
+        setView('protocol');
+        toast(demo ? 'Demo corpus loaded · protocol ready' : `Body link established${a.name ? ' · welcome, ' + a.name : ''}`);
+        if (demo && !S.ui.toured) tour();
+      }, 650);
+    }, { prefill: recal ? S.profile : null });
+  }
+  function applyProfile() {
+    viz.targets = S.profile && S.plan && S.plan.track === 'physique' ? (S.profile.focus || []) : [];
+  }
+  function tour() {
+    S.ui.toured = true; save();
+    const seq = ['body', 'wheel', 'wave', 'spheres', 'body']; let k = 0;
+    const iv = setInterval(() => { if (pal.classList.contains('on') || view !== 'body') return; k++; if (k >= seq.length) { clearInterval(iv); return; } S.ui.form = seq[k]; viz.setForm(S.ui.form); syncPanel(); }, 4200);
+    document.addEventListener('pointerdown', () => clearInterval(iv), { once: true });
+  }
+
   // boot
   tick();
-  rebuildViz();
-  refreshUI();
-  setView(location.hash.slice(1) || 'body', false);
-  // gentle auto-tour of forms for first-time visitors
-  if (S.demo && !S.ui.toured) {
-    S.ui.toured = true; save();
-    const tour = ['body', 'wheel', 'wave', 'spheres', 'body']; let k = 0;
-    const iv = setInterval(() => { if (pal.classList.contains('on')) { clearInterval(iv); return; } k++; if (k >= tour.length) { clearInterval(iv); return; } S.ui.form = tour[k]; viz.setForm(S.ui.form); syncPanel(); }, 4200);
-    document.addEventListener('pointerdown', () => clearInterval(iv), { once: true });
+  if (!S.profile) {
+    startOnboarding(false);
+  } else {
+    applyProfile();
+    rebuildViz();
+    refreshUI();
+    setView(location.hash.slice(1) || 'body', false);
   }
   initAI();
 })();

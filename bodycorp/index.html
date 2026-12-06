@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="description" content="bodycorp — tell it what you ate, took and did. AI tracks your food, supplements, walking, sleep and mind, and turns it into a living picture of your body.">
 <title>bodycorp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%23b9f27f'/%3E%3Crect x='11' y='15' width='10' height='12' rx='3' fill='%23b9f27f' opacity='.6'/%3E%3C/svg%3E">
 </head>
@@ -14,7 +16,7 @@
 
 <!-- Sidebar -->
 <aside id="side">
-  <div class="brand"><b>body</b>corp<sup>AI</sup></div>
+  <div class="brand"><b>body</b>corp<sup>AI</sup><div class="subject" id="subject"></div></div>
   <button class="search" data-open-pal>
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     Log or ask <kbd>⌘K</kbd>
@@ -22,12 +24,14 @@
   <div class="search-bar" id="aibar"><i></i></div>
   <nav class="main" id="nav">
     <button data-view="body" class="on">Body</button>
+    <button data-view="protocol">Protocol <span class="tagx">AI</span></button>
     <button data-view="today">Today <span id="navToday"></span></button>
     <button data-view="fuel">Fuel</button>
     <button data-view="stack">Stack</button>
     <button data-view="move">Move</button>
     <button data-view="mind">Mind &amp; sleep</button>
     <button data-view="journal">Journal</button>
+    <button data-view="link">Body link <span class="tagx">BETA</span></button>
   </nav>
   <div class="side-actions">
     <button data-open-pal>+ &nbsp;Log</button>
@@ -48,12 +52,14 @@
 </div>
 <div id="mnav">
   <button data-view="body" class="on">Body</button>
+  <button data-view="protocol">Protocol</button>
   <button data-view="today">Today</button>
   <button data-view="fuel">Fuel</button>
   <button data-view="stack">Stack</button>
   <button data-view="move">Move</button>
   <button data-view="mind">Mind</button>
   <button data-view="journal">Journal</button>
+  <button data-view="link">Link</button>
 </div>
 
 <!-- bodysight panel -->
@@ -138,7 +144,9 @@
 <div id="toast"></div>
 
 <script src="js/engine.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/viz.js"></script>
+<script src="js/onboard.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

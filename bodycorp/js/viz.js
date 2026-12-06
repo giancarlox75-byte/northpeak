@@ -125,6 +125,8 @@
       this.mouse = null;
       this.time = 0;
       this.onHover = null;
+      this.scan = false;
+      this.targets = [];
       this._bind();
       this.resize();
       requestAnimationFrame((t) => this._frame(t));
@@ -172,6 +174,10 @@
           P.push(p);
         }
       });
+      // ghost silhouette so a fresh body is never empty
+      const ghostN = Math.max(0, 3200 - P.length);
+      const all = [].concat(pools.sleep, pools.water, pools.stack);
+      for (let k = 0; k < ghostN; k++) { const b = all[Math.floor(R() * all.length)]; P.push({ g: 1, s: 7, k: 'ghost', ri: -1, r1: R(), r2: R(), r3: R(), sp: 0.03 + R() * 0.05, bx: b[0], by: b[1], fl: 0, x: 0, y: 0, pt: this.t0 }); }
       // inherit positions for smooth transitions
       for (let i = 0; i < P.length; i++) {
         const o = old[i % (old.length || 1)];
@@ -200,13 +206,14 @@
 
     _index() {
       this.bySys = BC.SYSTEMS.map(() => []);
-      this.P.forEach((p, i) => this.bySys[p.s].push(i));
+      this.ghosts = [];
+      this.P.forEach((p, i) => (p.g ? this.ghosts : this.bySys[p.s]).push(i));
       // counts per system per day
       const D = this.days;
       this.cnt = BC.SYSTEMS.map(() => new Float32Array(D));
       this.recCount = BC.SYSTEMS.map(() => 0);
       this.records.forEach((r) => { const s = BC.SYS[r.kind]; if (s) this.recCount[s.i]++; });
-      for (const p of this.P) { const d = Math.floor((p.pt - this.t0) / BC.DAY); if (d >= 0 && d < D) this.cnt[p.s][d]++; }
+      for (const p of this.P) { if (p.g) continue; const d = Math.floor((p.pt - this.t0) / BC.DAY); if (d >= 0 && d < D) this.cnt[p.s][d]++; }
       this.cntMax = this.cnt.map((a) => Math.max(1, ...a));
     }
 
@@ -241,6 +248,7 @@
       const Rmin = Math.min(W, H) * 0.13, Rmax = Math.min(W, H) * 0.47;
 
       for (const p of this.P) {
+        if (p.g) { p.fx = this.bodyT.ox + p.bx * this.bodyT.s; p.fy = this.bodyT.oy + p.by * this.bodyT.s; continue; }
         let u = (p.pt - this.t0) / span; u = Math.max(0, Math.min(0.99999, u));
         const di = Math.floor(u * D);
         let x, y;
@@ -324,7 +332,7 @@
       const { x, y } = this.mouse;
       let best = -1, bd = 64;
       for (let i = 0; i < this.P.length; i++) {
-        const p = this.P[i]; const dx = p.x - x, dy = p.y - y; const d = dx * dx + dy * dy;
+        const p = this.P[i]; if (p.g) continue; const dx = p.x - x, dy = p.y - y; const d = dx * dx + dy * dy;
         if (d < bd) { if (this.focus && !this.focus.has(p.k)) continue; bd = d; best = i; }
       }
       this._setHover(best >= 0 ? this.P[best].ri : -1);
@@ -378,6 +386,10 @@
           ctx.fill();
         }
       }
+      if (this.ghosts && this.ghosts.length) {
+        const ga = (this.form === 'body' ? 1 : Math.max(0, 1 - this.blend * 1.5)) * 0.34;
+        if (ga > 0.01) { ctx.globalAlpha = ga; ctx.fillStyle = '#9fb59a'; ctx.beginPath(); for (const i of this.ghosts) { const p = this.P[i]; ctx.rect(p.x, p.y, 1, 1); } ctx.fill(); }
+      }
       // highlights
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffffff';
@@ -387,6 +399,40 @@
       if (any) { ctx.shadowColor = 'rgba(200,255,170,0.9)'; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0; }
       ctx.globalAlpha = 1;
       if (this.counts) this._drawLabels(ctx);
+      if (this.form === 'body' || this.blend < 0.3) { this._drawScan(ctx); this._drawTargets(ctx); }
+    }
+
+    _drawScan(ctx) {
+      const T = this.bodyT; const per = this.scan ? 2600 : 16000, dur = 2600;
+      const ph = this.time % per; if (ph > dur) return;
+      const k = ph / dur, y = T.oy + (k * 1.1 - 0.05) * T.s, w = T.s * 0.36;
+      ctx.save();
+      const g = ctx.createLinearGradient(0, y - 26, 0, y + 2);
+      g.addColorStop(0, 'rgba(60,242,255,0)'); g.addColorStop(1, 'rgba(60,242,255,0.16)');
+      ctx.fillStyle = g; ctx.fillRect(T.ox - w, y - 26, w * 2, 28);
+      ctx.fillStyle = 'rgba(160,250,255,0.85)'; ctx.fillRect(T.ox - w, y, w * 2, 1);
+      ctx.fillStyle = 'rgba(60,242,255,0.9)'; ctx.fillRect(T.ox - w - 6, y - 3, 2, 7); ctx.fillRect(T.ox + w + 4, y - 3, 2, 7);
+      this._txt(ctx, `SCAN ${String(Math.round(k * 100)).padStart(3, '0')}%`, T.ox + w + 12, y + 3, 'left', 0.75, 9);
+      ctx.restore();
+    }
+
+    _drawTargets(ctx) {
+      if (!this.targets || !this.targets.length) return;
+      const T = this.bodyT, POS = { chest: [[0.06, 0.255]], shoulders: [[0.15, 0.215], [-0.15, 0.215]], arms: [[0.205, 0.37], [-0.205, 0.37]], back: [[-0.09, 0.3]], abs: [[0, 0.41]], glutes: [[0.06, 0.545]], legs: [[0.08, 0.7], [-0.08, 0.7]], lean: [[0, 0.47]] };
+      const pulse = 0.6 + 0.4 * Math.sin(this.time * 0.004);
+      ctx.save(); ctx.lineWidth = 1;
+      this.targets.forEach((id, n) => {
+        (POS[id] || []).forEach(([bx, by], j) => {
+          const x = T.ox + bx * T.s, y = T.oy + by * T.s, r = 9 + pulse * 2, c = 4;
+          ctx.strokeStyle = `rgba(255,46,136,${0.55 + pulse * 0.4})`;
+          ctx.beginPath();
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => { ctx.moveTo(x + sx * r, y + sy * (r - c)); ctx.lineTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r - c), y + sy * r); });
+          ctx.stroke();
+          ctx.fillStyle = '#ff2e88'; ctx.fillRect(x - 1, y - 1, 2, 2);
+          if (j === 0) { ctx.fillStyle = 'rgba(255,46,136,0.95)'; ctx.font = '9px ' + (getComputedStyle(document.body).getPropertyValue('--mono') || 'monospace'); ctx.textAlign = 'left'; ctx.fillText(`P${n + 1} ${id.toUpperCase()}`, x + r + 4, y - r + 2); }
+        });
+      });
+      ctx.restore();
     }
 
     _txt(ctx, s, x, y, align = 'left', a = 0.6, size = 10) {
